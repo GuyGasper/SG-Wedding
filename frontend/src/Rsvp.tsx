@@ -57,7 +57,7 @@ export function Rsvp() {
     <main id="content" className="rsvp-page">
       <p className="rsvp-script">we can't wait to celebrate with you</p>
       <h1>RSVP</h1>
-      <p>Enter the invitation code from your invitation to find your party.</p>
+      <p>Enter the code from your invitation to find your party.</p>
       <form className="invitation-code-form" onSubmit={checkCode}>
         <label htmlFor="invitation-code">Invitation code</label>
         <div className="invitation-code-row">
@@ -72,10 +72,12 @@ export function Rsvp() {
         </div>
       </form>
       {lookupError && <p id="invitation-code-error" className="rsvp-error" role="alert">{lookupError}</p>}
-      {party && <p className="rsvp-party-found" role="status">{party.label}</p>}
-      <button ref={openButton} className="rsvp-button rsvp-open" disabled={!party || checking} onClick={openRsvp}>
-        {party?.submitted ? 'Update RSVP' : 'RSVP'}
-      </button>
+      {party && <div className="rsvp-party-row">
+        <p className="rsvp-party-found" role="status">{party.label}</p>
+        <button ref={openButton} className="rsvp-button rsvp-open" disabled={checking} onClick={openRsvp}>
+          {party.submitted ? 'Update RSVP' : 'RSVP'}
+        </button>
+      </div>}
       {message && <p className="rsvp-confirmation" role="status">{message}</p>}
       {open && party && <RsvpModal code={code} party={party} onClose={() => { setOpen(false); openButton.current?.focus(); }}
         onSaved={saved => { setParty(saved); setMessage('Thank you! Your party’s RSVP has been saved.'); }} />}
@@ -144,13 +146,11 @@ function RsvpModal({ code, party, onClose, onSaved }: { code: string; party: Par
       onCancel={event => { event.preventDefault(); if (!saving) close(); }}>
       <form onSubmit={save}>
         <header className="rsvp-modal-header">
-          <p className="rsvp-script">you're invited</p>
           <h2 id="rsvp-party-title">{party.label}</h2>
-          <p>Please select everyone attending each celebration. Leave a name unchecked if they are unable to join us.</p>
         </header>
         {([
-          ['welcomePartyAttending', 'Who will be attending the Welcome Party from your group?'],
-          ['ceremonyReceptionAttending', 'Who will be attending the Ceremony & Reception from your group?'],
+          ['welcomePartyAttending', <>Who will be attending the <em>Welcome Party</em> from your group?</>],
+          ['ceremonyReceptionAttending', <>Who will be attending the <em>Ceremony &amp; Reception</em> from your group?</>],
         ] as const).map(([field, label]) => (
           <fieldset key={field} disabled={saving}>
             <legend>{label}</legend>
@@ -167,36 +167,51 @@ function RsvpModal({ code, party, onClose, onSaved }: { code: string; party: Par
         ))}
         <div className="rsvp-form-section">
           <label htmlFor="dietary-notes">Do you have any food allergies or dietary restrictions?</label>
-          <p className="rsvp-hint" id="dietary-hint">Please include the name of each guest with a dietary need.</p>
-          <textarea id="dietary-notes" rows={3} maxLength={4000} value={notes} disabled={saving} aria-describedby="dietary-hint"
+          <textarea id="dietary-notes" rows={3} maxLength={4000} value={notes} disabled={saving}
             onChange={event => setNotes(event.target.value)} />
         </div>
         <div className="rsvp-form-section">
-          <label htmlFor="song-search">Do you have any song requests?</label>
-          <p className="rsvp-hint" id="song-hint">Search Spotify for a title or artist. Choose up to five songs for your party.</p>
-          {party.spotifySearchAvailable ? <input id="song-search" type="search" value={query} maxLength={100} autoComplete="off"
-            placeholder="Search songs or artists" aria-describedby="song-hint" disabled={saving} onChange={event => setQuery(event.target.value)} />
-            : <p className="rsvp-hint">Song search is temporarily unavailable. You can save your RSVP and add songs later.</p>}
-          <p className="rsvp-search-status" role="status">{searching ? 'Searching Spotify…' : searchMessage}</p>
-          {results.length > 0 && <ul className="rsvp-songs" aria-label="Spotify search results">{results.map(song => (
-            <li key={song.id}>
-              <div><a href={'https://open.spotify.com/track/' + song.id} target="_blank" rel="noreferrer">{song.title}</a><span>{song.artists}</span></div>
-              <button type="button" className="rsvp-song-button" disabled={saving || songs.length >= 5 || songs.some(item => item.id === song.id)}
-                onClick={() => setSongs(current => [...current, song])} aria-label={'Add ' + song.title}>
-                {songs.some(item => item.id === song.id) ? 'Added' : 'Add'}
-              </button>
-            </li>
-          ))}</ul>}
-          {songs.length > 0 && <><p className="rsvp-selected-label">Your requests · {songs.length}/5</p>
-            <ul className="rsvp-songs" aria-label="Selected song requests">{songs.map(song => <li key={song.id}>
-              <div><a href={'https://open.spotify.com/track/' + song.id} target="_blank" rel="noreferrer">{song.title}</a><span>{song.artists}</span></div>
-              <button type="button" className="rsvp-song-button" disabled={saving} aria-label={'Remove ' + song.title}
-                onClick={() => setSongs(current => current.filter(item => item.id !== song.id))}>Remove</button>
-            </li>)}</ul></>}
-          {party.songRequests && <p className="rsvp-hint">Your earlier song requests: {party.songRequests}</p>}
-          <a className="rsvp-spotify-credit" href="https://open.spotify.com/" target="_blank" rel="noreferrer">
-            <span>Search powered by</span><img src="/images/spotify-logo-white.svg" alt="Spotify" width="100" height="30" />
-          </a>
+          <label htmlFor="song-search">Do you have any song requests for the reception?</label>
+          <div className="rsvp-spotify-picker">
+            <div className="rsvp-spotify-header">
+              <a className="rsvp-spotify-credit" href="https://open.spotify.com/" target="_blank" rel="noreferrer" aria-label="Open Spotify">
+                <img src="/images/spotify-logo-white.svg" alt="Spotify" width="100" height="30" />
+              </a>
+              <span className="rsvp-song-count">{songs.length}/5 selected</span>
+            </div>
+            {party.spotifySearchAvailable ? <div className="rsvp-spotify-search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" />
+              </svg>
+              <input id="song-search" type="search" value={query} maxLength={100} autoComplete="off" enterKeyHint="search"
+                placeholder="Search songs or artists" disabled={saving} onChange={event => setQuery(event.target.value)}
+                onKeyDown={event => {
+                  if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
+                }} />
+            </div> : <p className="rsvp-hint">Song search is temporarily unavailable. You can save your RSVP and add songs later.</p>}
+            <p className="rsvp-search-status" role="status">{searching ? 'Searching Spotify…' : searchMessage}</p>
+            {results.length > 0 && <div className="rsvp-search-results">
+              <h3 className="rsvp-song-section-title">Search results</h3>
+              <ul className="rsvp-songs rsvp-songs--results" aria-label="Spotify search results">{results.map(song => (
+                <li key={song.id}>
+                  <SongLink song={song} />
+                  <button type="button" className="rsvp-song-button" disabled={saving || songs.length >= 5 || songs.some(item => item.id === song.id)}
+                    onClick={() => setSongs(current => [...current, song])} aria-label={'Add ' + song.title}>
+                    {songs.some(item => item.id === song.id) ? 'Added' : 'Add'}
+                  </button>
+                </li>
+              ))}</ul>
+            </div>}
+            {songs.length > 0 && <div className="rsvp-selected-songs">
+              <h3 className="rsvp-song-section-title">Your requests</h3>
+              <ul className="rsvp-songs" aria-label="Selected song requests">{songs.map(song => <li key={song.id}>
+                <SongLink song={song} />
+                <button type="button" className="rsvp-song-button rsvp-song-button--remove" disabled={saving} aria-label={'Remove ' + song.title}
+                  onClick={() => setSongs(current => current.filter(item => item.id !== song.id))}>Remove</button>
+              </li>)}</ul>
+            </div>}
+            {party.songRequests && <p className="rsvp-hint">Your earlier song requests: {party.songRequests}</p>}
+          </div>
         </div>
         {error && <p className="rsvp-error" role="alert">{error}</p>}
         <div className="rsvp-actions">
@@ -206,4 +221,11 @@ function RsvpModal({ code, party, onClose, onSaved }: { code: string; party: Par
       </form>
     </dialog>
   );
+}
+
+function SongLink({ song }: { song: Song }) {
+  return <a className="rsvp-song-details" href={'https://open.spotify.com/track/' + song.id} target="_blank" rel="noreferrer">
+    <span className="rsvp-song-title">{song.title}</span>
+    <span className="rsvp-song-artist">{song.artists}</span>
+  </a>;
 }

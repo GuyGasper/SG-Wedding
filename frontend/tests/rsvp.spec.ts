@@ -23,7 +23,7 @@ async function enabled(page: Page) {
 }
 async function openModal(page: Page) {
   await page.goto('/rsvp');
-  await expect(page.getByRole('button', { name: 'RSVP', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'RSVP', exact: true })).toHaveCount(0);
   await page.getByLabel('Invitation code', { exact: true }).fill(code);
   await page.getByRole('button', { name: 'Find my party' }).click();
   await expect(page.getByRole('status')).toHaveText('Gasper Family');
@@ -46,17 +46,24 @@ test('feature service failures keep RSVP hidden', async ({ page }) => {
   await expect(page.locator('a[href="/rsvp"]')).toHaveCount(0);
 });
 
-test('invalid codes keep the RSVP button disabled and editing clears the party', async ({ page }) => {
+test('RSVP controls only appear for a valid party and editing clears the party', async ({ page }) => {
   await enabled(page); await page.goto('/rsvp');
   await page.getByLabel('Invitation code', { exact: true }).fill('WRONG');
   await page.getByRole('button', { name: 'Find my party' }).click();
   await expect(page.getByRole('alert')).toContainText('not recognized');
-  await expect(page.getByRole('button', { name: 'RSVP', exact: true })).toBeDisabled();
+  await expect(page.locator('.rsvp-party-row')).toHaveCount(0);
   await page.getByLabel('Invitation code', { exact: true }).fill(code);
   await page.getByRole('button', { name: 'Find my party' }).click();
   await expect(page.getByRole('button', { name: 'RSVP', exact: true })).toBeEnabled();
+  const name = await page.getByRole('status').boundingBox();
+  const action = await page.getByRole('button', { name: 'RSVP', exact: true }).boundingBox();
+  const form = await page.locator('.invitation-code-form').boundingBox();
+  expect(name && action && form).toBeTruthy();
+  expect(action!.x).toBeGreaterThanOrEqual(name!.x + name!.width);
+  expect(Math.abs((action!.y + action!.height / 2) - (name!.y + name!.height / 2))).toBeLessThan(2);
+  expect(name!.y).toBeGreaterThan(form!.y + form!.height);
   await page.getByLabel('Invitation code', { exact: true }).fill('DIFFERENT');
-  await expect(page.getByRole('button', { name: 'RSVP', exact: true })).toBeDisabled();
+  await expect(page.locator('.rsvp-party-row')).toHaveCount(0);
 });
 
 test('modal submits independent event choices, dietary notes and Spotify songs', async ({ page }) => {
@@ -74,12 +81,12 @@ test('modal submits independent event choices, dietary notes and Spotify songs',
       members: party.members.map(member => ({ ...member, ...saved.members.find((item: any) => item.inviteeId === member.id) })) } });
   });
   await openModal(page);
-  const welcome = page.getByRole('group', { name: 'Who will be attending the Welcome Party from your group?' });
+  const welcome = page.getByRole('group', { name: /Welcome Party/ });
   const ceremony = page.getByRole('group', { name: 'Who will be attending the Ceremony & Reception from your group?' });
   await welcome.getByLabel('Guy Gasper').check();
   await ceremony.getByLabel('Sarah Eisenman').check();
   await page.getByLabel('Do you have any food allergies or dietary restrictions?').fill('Sarah: vegetarian');
-  await page.getByLabel('Do you have any song requests?').fill('ABBA');
+  await page.getByRole('searchbox').fill('ABBA');
   await page.getByRole('button', { name: 'Add Dancing Queen' }).click();
   await expect(page.getByRole('list', { name: 'Selected song requests' })).toContainText('Dancing Queen');
   expect(await page.getByRole('dialog').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
@@ -102,6 +109,32 @@ test('modal submits independent event choices, dietary notes and Spotify songs',
   await expect(page.getByLabel('Do you have any food allergies or dietary restrictions?')).toHaveValue('Sarah: vegetarian');
 });
 
+test('Enter in Spotify search never submits the RSVP or discards the draft', async ({ page }) => {
+  await enabled(page);
+  let saves = 0;
+  await page.route('**/api/rsvp', route => {
+    saves++;
+    return route.fulfill({ json: { ...party, submitted: true, revision: 1 } });
+  });
+  await page.route('**/api/rsvp/songs?*', route => route.fulfill({ json: [song] }));
+  await openModal(page);
+  await page.getByRole('group').first().getByLabel('Guy Gasper').check();
+  const notes = page.getByLabel('Do you have any food allergies or dietary restrictions?');
+  await notes.fill('Keep my draft');
+  const search = page.getByRole('searchbox');
+  await search.fill('ABBA');
+  await search.press('Enter');
+  await expect(page.getByRole('list', { name: 'Spotify search results' })).toBeVisible();
+  await search.press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(notes).toHaveValue('Keep my draft');
+  await expect(page.getByRole('group').first().getByLabel('Guy Gasper')).toBeChecked();
+  expect(saves).toBe(0);
+  await page.getByRole('button', { name: 'Save RSVP' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(saves).toBe(1);
+});
+
 test('cancel and Escape discard edits and return focus', async ({ page }) => {
   await enabled(page); await openModal(page);
   let saves = 0;
@@ -121,7 +154,7 @@ test('song search failures allow saving and stale saves keep the draft', async (
   await page.route('**/api/rsvp/songs?*', route => route.fulfill({ status: 503, json: { message: 'Spotify search is temporarily unavailable. You can still save your RSVP and add songs later.' } }));
   await page.route('**/api/rsvp', route => route.fulfill({ status: 409, json: { message: "Your party's RSVP has changed. Reopen the form to see the latest response." } }));
   await openModal(page);
-  await page.getByLabel('Do you have any song requests?').fill('ABBA');
+  await page.getByRole('searchbox').fill('ABBA');
   await expect(page.getByRole('dialog').getByRole('status')).toContainText('temporarily unavailable');
   await page.getByLabel('Do you have any food allergies or dietary restrictions?').fill('Keep this draft');
   await page.getByRole('button', { name: 'Save RSVP' }).click();

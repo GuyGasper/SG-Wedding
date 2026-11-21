@@ -64,7 +64,7 @@ function App() {
       });
     return () => controller.abort();
   }, []);
-  const pages = rsvpEnabled ? [...navigation, { href: '/rsvp', label: 'RSVP' }] : navigation;
+  const pages = rsvpEnabled ? [...navigation.slice(0, 1), { href: '/rsvp', label: 'RSVP' }, ...navigation.slice(1)] : navigation;
   const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
   const currentPage = pages.find(({ href }) => href === pathname) ?? (pathname === '/rsvp' ? { href: '/rsvp', label: 'RSVP' } : navigation[0]);
   const isHome = currentPage.href === '/';
