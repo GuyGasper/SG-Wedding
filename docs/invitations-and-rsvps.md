@@ -2,8 +2,9 @@
 
 Flyway migration `V2__invitation_groups_and_rsvps.sql` adds these tables to the
 existing `wedding` schema in the `sg_wedding` database. The existing `sg_wedding`
-application role owns the objects. This is the database foundation for a later
-RSVP API and guest-facing page.
+application role owns the objects. V3 separates attendance for the two events and
+adds optimistic revision checks. V4 adds private invitation-code hashes and
+Spotify song selections. The API is available independently of the UI flag.
 
 ```mermaid
 erDiagram
@@ -11,14 +12,16 @@ erDiagram
     invitee_groups ||--o| rsvps : submits
     rsvps ||--|{ rsvp_responses : records
     invitees ||--o| rsvp_responses : answers
+    rsvps ||--o{ rsvp_song_requests : requests
 ```
 
 | Table | Fields and purpose |
 | --- | --- |
-| `invitee_groups` | Generated UUID `id`, family/group `label`, positive `invited_guest_count`, `created_at` |
+| `invitee_groups` | Generated UUID `id`, family/group `label`, positive `invited_guest_count`, `created_at`, nullable unique `invite_code_hash` |
 | `invitees` | Generated UUID `id`, parent `invitee_group_id`, `full_name`, `created_at` |
-| `rsvps` | `invitee_group_id` is the primary key: one current RSVP per group. Shared `allergy_dietary_notes`, shared free-text `song_requests`, and `submitted_at` |
-| `rsvp_responses` | `invitee_id` is the primary key: one explicit `attending` boolean per person. `invitee_group_id` links it to the group's RSVP |
+| `rsvps` | `invitee_group_id` is the primary key: one current RSVP per group. Shared `allergy_dietary_notes`, legacy free-text `song_requests`, `submitted_at`, and `revision` |
+| `rsvp_responses` | `invitee_id` is the primary key: explicit `welcome_party_attending` and `ceremony_reception_attending` booleans per person. `invitee_group_id` links it to the group's RSVP |
+| `rsvp_song_requests` | Up to five ordered Spotify track IDs with title and artists per party; cascades with the RSVP |
 
 ## Group and attendance rules
 
@@ -28,12 +31,12 @@ erDiagram
 - Each person has a stable UUID. Two people may have the same name.
 - An absent `rsvps` row means the group has not submitted an RSVP.
 - A submitted RSVP requires at least one named invitee and an explicit response
-  for every named invitee. An unchecked member is stored with `attending = false`;
+  for every named invitee at both events. An unchecked event is stored as `false`;
   a missing row is not silently treated as a decline.
 - An RSVP with all responses set to `false` is a valid whole-group decline.
-- Allergy/dietary notes and song requests are stored once for the whole group.
-  Both are optional free text, represented by an empty string when omitted.
-  Song requests do not require Spotify integration.
+- Allergy/dietary notes and song requests belong to the whole group. Notes are
+  optional free text, up to 4,000 characters. The UI selects up to five songs
+  through Spotify search. Existing free-text requests are preserved and shown.
 - The composite foreign key prevents a response from linking an invitee to
   another group's RSVP. Each response also requires an existing RSVP header.
 - Deleting an RSVP resets that group to unanswered and removes its attendance
@@ -75,11 +78,14 @@ RETURNING id, invitee_group_id, full_name;
 ### Save or revise the whole group's RSVP
 
 For this `psql` example, set `group_id`, `guy_id`, and `sarah_id` to the returned
-UUIDs using `\set`. A future API should bind validated group/member IDs as SQL
-parameters and authorize access to that group before making any writes.
+UUIDs using `\set`. Prefer the authenticated API for guest submissions; this
+example is for a trusted administrator. Administrative changes should increment
+the revision so already-open guest forms cannot overwrite them.
 
 ```sql
 BEGIN;
+
+SELECT id FROM wedding.invitee_groups WHERE id = :'group_id' FOR UPDATE;
 
 INSERT INTO wedding.rsvps
     (invitee_group_id, allergy_dietary_notes, song_requests)
@@ -88,15 +94,17 @@ VALUES
 ON CONFLICT (invitee_group_id) DO UPDATE SET
     allergy_dietary_notes = EXCLUDED.allergy_dietary_notes,
     song_requests = EXCLUDED.song_requests,
-    submitted_at = EXCLUDED.submitted_at;
+    submitted_at = EXCLUDED.submitted_at,
+    revision = wedding.rsvps.revision + 1;
 
-INSERT INTO wedding.rsvp_responses (invitee_id, invitee_group_id, attending)
+INSERT INTO wedding.rsvp_responses (invitee_id, invitee_group_id, welcome_party_attending, ceremony_reception_attending)
 VALUES
-    (:'guy_id', :'group_id', true),
-    (:'sarah_id', :'group_id', false)
+    (:'guy_id', :'group_id', true, true),
+    (:'sarah_id', :'group_id', false, true)
 ON CONFLICT (invitee_id) DO UPDATE SET
     invitee_group_id = EXCLUDED.invitee_group_id,
-    attending = EXCLUDED.attending;
+    welcome_party_attending = EXCLUDED.welcome_party_attending,
+    ceremony_reception_attending = EXCLUDED.ceremony_reception_attending;
 
 COMMIT;
 ```

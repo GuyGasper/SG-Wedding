@@ -186,7 +186,8 @@ class DeployReleaseTest(unittest.TestCase):
         self.assertEqual(len(pod["containers"]), 1)
         api = pod["containers"][0]
         self.assertEqual((api["name"], api["image"]), ("api", IMAGES["api"]))
-        self.assertEqual(api["envFrom"], [{"secretRef": {"name": "database-credentials", "optional": False}}])
+        self.assertEqual(api["envFrom"], [{"secretRef": {"name": "database-credentials", "optional": False}},
+                                        {"secretRef": {"name": "rsvp-spotify-credentials", "optional": True}}])
         self.assertEqual(api["volumeMounts"], [{"name": "database-ca", "mountPath": "/etc/database", "readOnly": True}])
         self.assertEqual(pod["volumes"][0]["secret"]["items"], [{"key": "DB_SSL_ROOT_CERT", "path": "root.crt"}])
         self.assertNotIn("replicas", payload["spec"])
@@ -209,7 +210,8 @@ class DeployReleaseTest(unittest.TestCase):
         deploy.Deployment.database_patch(document, patch)
         self.assertEqual(patch["envFrom"], [
             {"configMapRef": {"name": "application-settings"}},
-            {"secretRef": {"name": "database-credentials", "optional": False}}])
+            {"secretRef": {"name": "database-credentials", "optional": False}},
+            {"secretRef": {"name": "rsvp-spotify-credentials", "optional": True}}])
         pod["volumes"] = [{"name": "database-ca", "emptyDir": {}}]
         with self.assertRaisesRegex(ValueError, "another source"):
             deploy.Deployment.database_patch(document, {})

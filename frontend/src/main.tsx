@@ -4,6 +4,7 @@ import { WeddingParty } from './WeddingParty';
 import { Travel } from './Travel';
 import { Details } from './Details';
 import { Faq } from './Faq';
+import { Rsvp } from './Rsvp';
 import './styles.css';
 const pomponPetalRings = [
   { count: 10, offset: 0, path: 'M0 -13C-8 -19 -11 -29 -6 -34C-3 -38 3 -38 6 -34C11 -29 8 -19 0 -13Z' },
@@ -49,13 +50,29 @@ const navigation = [
 ];
 
 function App() {
+  const [rsvpEnabled, setRsvpEnabled] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/features', { signal: controller.signal, cache: 'no-store' })
+      .then(response => response.ok ? response.json() : null)
+      .then(features => {
+        const enabled = features?.rsvpUiEnabled === true;
+        setRsvpEnabled(enabled);
+        if (!enabled && window.location.pathname.replace(/\/+$/, '') === '/rsvp') window.location.replace('/');
+      }).catch(() => {
+        if (!controller.signal.aborted && window.location.pathname.replace(/\/+$/, '') === '/rsvp') window.location.replace('/');
+      });
+    return () => controller.abort();
+  }, []);
+  const pages = rsvpEnabled ? [...navigation, { href: '/rsvp', label: 'RSVP' }] : navigation;
   const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
-  const currentPage = navigation.find(({ href }) => href === pathname) ?? navigation[0];
+  const currentPage = pages.find(({ href }) => href === pathname) ?? (pathname === '/rsvp' ? { href: '/rsvp', label: 'RSVP' } : navigation[0]);
   const isHome = currentPage.href === '/';
   const isWeddingParty = currentPage.href === '/wedding-party';
   const isTravel = currentPage.href === '/travel-and-accommodation';
   const isDetails = currentPage.href === '/details';
   const isFaq = currentPage.href === '/faq';
+  const isRsvp = currentPage.href === '/rsvp';
   const navMarkerRef = useRef<HTMLDivElement>(null);
   const [navStuck, setNavStuck] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -148,12 +165,12 @@ function App() {
           {isTravel ? <>Travel and <span>Accommodation</span></> : currentPage.label}
         </span>
         <div className="nav-links" id={menuId}>
-        {navigation.map(({ href, label, wide }) => (
+        {pages.map(({ href, label, ...options }) => (
           <a
             key={href}
             href={href}
             onClick={() => setMenuOpen(false)}
-            className={wide ? 'site-nav-wide' : undefined}
+            className={'wide' in options && options.wide ? 'site-nav-wide' : undefined}
             aria-current={currentPage.href === href ? 'page' : undefined}
           >
             {label}
@@ -165,7 +182,8 @@ function App() {
       {isTravel && <Travel />}
       {isDetails && <Details />}
       {isFaq && <Faq />}
-      {!isHome && !isWeddingParty && !isTravel && !isDetails && !isFaq && (
+      {isRsvp && rsvpEnabled && <Rsvp />}
+      {!isHome && !isWeddingParty && !isTravel && !isDetails && !isFaq && !isRsvp && (
         <main id="content" className="empty-page" aria-label={currentPage.label} />
       )}
       {isHome && (

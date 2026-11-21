@@ -79,9 +79,9 @@ class InvitationSchemaTest {
                     submitted_at = EXCLUDED.submitted_at
                 """, groupId, notes, songs);
             responses.forEach((id, attending) -> jdbc.update("""
-                INSERT INTO wedding.rsvp_responses (invitee_id, invitee_group_id, attending) VALUES (?, ?, ?)
+                INSERT INTO wedding.rsvp_responses (invitee_id, invitee_group_id, welcome_party_attending, ceremony_reception_attending) VALUES (?, ?, false, ?)
                 ON CONFLICT (invitee_id) DO UPDATE SET
-                    invitee_group_id = EXCLUDED.invitee_group_id, attending = EXCLUDED.attending
+                    invitee_group_id = EXCLUDED.invitee_group_id, ceremony_reception_attending = EXCLUDED.ceremony_reception_attending
                 """, id, groupId, attending));
         });
     }
@@ -191,8 +191,8 @@ class InvitationSchemaTest {
         UUID sam = jdbc.queryForObject("SELECT id FROM wedding.invitees WHERE invitee_group_id = ? AND full_name = 'Sam'", UUID.class, group);
         saveRsvp(group, "Keep dietary notes", "Keep song requests", Map.of(alex, true, sam, false));
         loadGuests(guestCsv(label, 2, "Sam", "Alex"));
-        assertTrue(jdbc.queryForObject("SELECT attending FROM wedding.rsvp_responses WHERE invitee_id = ?", Boolean.class, alex));
-        assertFalse(jdbc.queryForObject("SELECT attending FROM wedding.rsvp_responses WHERE invitee_id = ?", Boolean.class, sam));
+        assertTrue(jdbc.queryForObject("SELECT ceremony_reception_attending FROM wedding.rsvp_responses WHERE invitee_id = ?", Boolean.class, alex));
+        assertFalse(jdbc.queryForObject("SELECT ceremony_reception_attending FROM wedding.rsvp_responses WHERE invitee_id = ?", Boolean.class, sam));
         assertEquals("Keep dietary notes", jdbc.queryForObject("SELECT allergy_dietary_notes FROM wedding.rsvps WHERE invitee_group_id = ?", String.class, group));
         assertEquals("Keep song requests", jdbc.queryForObject("SELECT song_requests FROM wedding.rsvps WHERE invitee_group_id = ?", String.class, group));
 
@@ -262,7 +262,7 @@ class InvitationSchemaTest {
         assertEquals(1, oldVersion.migrate().migrationsExecuted);
         Flyway upgrade = Flyway.configure().dataSource(upgradeUrl, "sg_wedding", "local-wedding-only")
                 .defaultSchema("wedding").schemas("wedding").cleanDisabled(true).load();
-        assertEquals(1, upgrade.migrate().migrationsExecuted);
+        assertEquals(3, upgrade.migrate().migrationsExecuted);
         upgrade.validate();
         assertEquals(0, upgrade.migrate().migrationsExecuted);
         try (var application = DriverManager.getConnection(upgradeUrl, "sg_wedding", "local-wedding-only");
@@ -270,6 +270,35 @@ class InvitationSchemaTest {
              var rows = statement.executeQuery("SELECT tableowner FROM pg_tables WHERE schemaname = 'public' AND tablename = 'infrastructure_restore_probe'")) {
             assertTrue(rows.next());
             assertEquals("postgres", rows.getString(1));
+        }
+    }
+
+    @Test
+    void upgradePreservesExistingRsvpsAndSeparatesEventAttendance() throws Exception {
+        String url = database.getJdbcUrl().replace("/sg_wedding", "/sg_wedding_v2_upgrade");
+        try (var admin = DriverManager.getConnection(database.getJdbcUrl(), "postgres", "test-admin-only"); var statement = admin.createStatement()) {
+            statement.execute("CREATE DATABASE sg_wedding_v2_upgrade OWNER sg_wedding");
+        }
+        Flyway.configure().dataSource(url, "sg_wedding", "local-wedding-only")
+                .defaultSchema("wedding").schemas("wedding").target("2").load().migrate();
+        UUID group = UUID.randomUUID(), person = UUID.randomUUID();
+        try (var connection = DriverManager.getConnection(url, "sg_wedding", "local-wedding-only")) {
+            connection.setAutoCommit(false);
+            try (var statement = connection.createStatement()) {
+                statement.execute("INSERT INTO wedding.invitee_groups (id,label,invited_guest_count) VALUES ('" + group + "','Existing family',1)");
+                statement.execute("INSERT INTO wedding.invitees (id,invitee_group_id,full_name) VALUES ('" + person + "','" + group + "','Existing guest')");
+                statement.execute("INSERT INTO wedding.rsvps (invitee_group_id,allergy_dietary_notes,song_requests) VALUES ('" + group + "','Vegetarian','ABBA')");
+                statement.execute("INSERT INTO wedding.rsvp_responses (invitee_id,invitee_group_id,attending) VALUES ('" + person + "','" + group + "',true)");
+            }
+            connection.commit();
+        }
+        assertEquals(2, Flyway.configure().dataSource(url, "sg_wedding", "local-wedding-only")
+                .defaultSchema("wedding").schemas("wedding").load().migrate().migrationsExecuted);
+        try (var connection = DriverManager.getConnection(url, "sg_wedding", "local-wedding-only");
+             var statement = connection.createStatement();
+             var rows = statement.executeQuery("SELECT welcome_party_attending, ceremony_reception_attending, allergy_dietary_notes, song_requests, revision FROM wedding.rsvp_responses JOIN wedding.rsvps USING(invitee_group_id)")) {
+            assertTrue(rows.next()); assertFalse(rows.getBoolean(1)); assertTrue(rows.getBoolean(2));
+            assertEquals("Vegetarian", rows.getString(3)); assertEquals("ABBA", rows.getString(4)); assertEquals(1, rows.getLong(5));
         }
     }
 
@@ -283,8 +312,8 @@ class InvitationSchemaTest {
 
         assertEquals(1, count("rsvps", group));
         assertEquals(2, count("rsvp_responses", group));
-        assertTrue(jdbc.queryForObject("SELECT attending FROM wedding.rsvp_responses WHERE invitee_id = ?", Boolean.class, guy));
-        assertFalse(jdbc.queryForObject("SELECT attending FROM wedding.rsvp_responses WHERE invitee_id = ?", Boolean.class, sarah));
+        assertTrue(jdbc.queryForObject("SELECT ceremony_reception_attending FROM wedding.rsvp_responses WHERE invitee_id = ?", Boolean.class, guy));
+        assertFalse(jdbc.queryForObject("SELECT ceremony_reception_attending FROM wedding.rsvp_responses WHERE invitee_id = ?", Boolean.class, sarah));
         assertEquals("Guy: peanut allergy. Sarah: vegetarian.", jdbc.queryForObject("SELECT allergy_dietary_notes FROM wedding.rsvps WHERE invitee_group_id = ?", String.class, group));
         assertEquals("Dancing Queen\nDon't Stop Me Now", jdbc.queryForObject("SELECT song_requests FROM wedding.rsvps WHERE invitee_group_id = ?", String.class, group));
         assertNotNull(jdbc.queryForObject("SELECT submitted_at FROM wedding.rsvps WHERE invitee_group_id = ?", java.sql.Timestamp.class, group));
@@ -296,12 +325,12 @@ class InvitationSchemaTest {
         UUID first = invitee(group, "First Guest");
         UUID second = invitee(group, "Second Guest");
         saveRsvp(group, "", "", Map.of(first, false, second, false));
-        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM wedding.rsvp_responses WHERE invitee_group_id = ? AND attending", Integer.class, group));
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM wedding.rsvp_responses WHERE invitee_group_id = ? AND ceremony_reception_attending", Integer.class, group));
         assertEquals(1, count("rsvps", group));
 
         saveRsvp(group, "Vegetarian", "September", Map.of(first, true, second, true));
         assertEquals(1, count("rsvps", group));
-        assertEquals(2, jdbc.queryForObject("SELECT count(*) FROM wedding.rsvp_responses WHERE invitee_group_id = ? AND attending", Integer.class, group));
+        assertEquals(2, jdbc.queryForObject("SELECT count(*) FROM wedding.rsvp_responses WHERE invitee_group_id = ? AND ceremony_reception_attending", Integer.class, group));
         assertEquals("Vegetarian", jdbc.queryForObject("SELECT allergy_dietary_notes FROM wedding.rsvps WHERE invitee_group_id = ?", String.class, group));
     }
 
@@ -369,7 +398,7 @@ class InvitationSchemaTest {
         assertSqlState("23503", () -> saveRsvp(firstGroup, "", "", Map.of(otherGuest, false)));
         assertEquals(0, count("rsvps", firstGroup));
         assertEquals(0, count("rsvp_responses", firstGroup));
-        assertTrue(jdbc.queryForObject("SELECT attending FROM wedding.rsvp_responses WHERE invitee_id = ?", Boolean.class, otherGuest));
+        assertTrue(jdbc.queryForObject("SELECT ceremony_reception_attending FROM wedding.rsvp_responses WHERE invitee_id = ?", Boolean.class, otherGuest));
         assertEquals("Other family's notes", jdbc.queryForObject("SELECT allergy_dietary_notes FROM wedding.rsvps WHERE invitee_group_id = ?", String.class, secondGroup));
     }
 
@@ -379,8 +408,8 @@ class InvitationSchemaTest {
         UUID guest = invitee(group, "Guest");
         saveRsvp(group, "", "", Map.of(guest, true));
         assertSqlState("23505", () -> jdbc.update("INSERT INTO wedding.rsvps (invitee_group_id) VALUES (?)", group));
-        assertSqlState("23505", () -> jdbc.update("INSERT INTO wedding.rsvp_responses (invitee_id, invitee_group_id, attending) VALUES (?, ?, false)", guest, group));
-        assertSqlState("23502", () -> jdbc.update("UPDATE wedding.rsvp_responses SET attending = NULL WHERE invitee_id = ?", guest));
+        assertSqlState("23505", () -> jdbc.update("INSERT INTO wedding.rsvp_responses (invitee_id, invitee_group_id, welcome_party_attending, ceremony_reception_attending) VALUES (?, ?, false, false)", guest, group));
+        assertSqlState("23502", () -> jdbc.update("UPDATE wedding.rsvp_responses SET ceremony_reception_attending = NULL WHERE invitee_id = ?", guest));
     }
 
     @Test
@@ -392,7 +421,7 @@ class InvitationSchemaTest {
         assertEquals(1, count("invitees", group));
         transaction(() -> {
             UUID added = invitee(group, "Additional Guest");
-            jdbc.update("INSERT INTO wedding.rsvp_responses (invitee_id, invitee_group_id, attending) VALUES (?, ?, false)", added, group);
+            jdbc.update("INSERT INTO wedding.rsvp_responses (invitee_id, invitee_group_id, welcome_party_attending, ceremony_reception_attending) VALUES (?, ?, false, false)", added, group);
         });
         assertEquals(2, count("invitees", group));
         assertEquals(2, count("rsvp_responses", group));

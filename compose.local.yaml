@@ -4,6 +4,11 @@ services:
   api:
     image: sg-wedding-api:local-amd64
     platform: linux/amd64
+    env_file:
+      - path: .local/spotify.env
+        required: false
+    environment:
+      RSVP_UI_ENABLED: ${RSVP_UI_ENABLED:-false}
   frontend:
     image: sg-wedding-frontend:local-amd64
     platform: linux/amd64

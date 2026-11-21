@@ -105,6 +105,9 @@ class Deployment:
         container_patch["envFrom"] = [item for item in current.get("envFrom", [])
                                       if item.get("secretRef", {}).get("name") != "database-credentials"]
         container_patch["envFrom"].append({"secretRef": {"name": "database-credentials", "optional": False}})
+        if not any(item.get("secretRef", {}).get("name") == "rsvp-spotify-credentials"
+                   for item in container_patch["envFrom"]):
+            container_patch["envFrom"].append({"secretRef": {"name": "rsvp-spotify-credentials", "optional": True}})
         container_patch["volumeMounts"] = [{"name": "database-ca", "mountPath": "/etc/database", "readOnly": True}]
         return [{"name": "database-ca", "secret": {
             "secretName": "database-credentials", "optional": False,

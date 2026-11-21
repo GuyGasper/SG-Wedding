@@ -49,6 +49,12 @@ the guest spreadsheet; `--output-sql .local/guest-list-load.sql` prepares a
 transactional import for Bastion. [CSV loading instructions](docs/invitations-and-rsvps.md#load-the-invitation-csv)
 cover optional members 5/6 and safe repeat imports.
 
+The RSVP API supports private invitation codes, separate attendance for the
+welcome party and ceremony/reception, shared dietary notes, and Spotify song
+search. The guest-facing tab is controlled by `RSVP_UI_ENABLED` and defaults off.
+See [RSVP setup and launch instructions](docs/rsvp-operations.md) for invitation
+codes, backend Spotify credentials, the local preview, and enabling the tab later.
+
 ## GitHub CI/CD
 
 The workflow verifies Java, builds React, runs restricted ARM64 containers, checks desktop/mobile layout and `/api` routing, and exports the tested images. Its separate `production` job publishes those same images without rebuilding, tagging with the full commit SHA and recording immutable OCIR digests in a release artifact. A following deployment job promotes those digests to the existing wedding workloads and verifies HTTPS.
