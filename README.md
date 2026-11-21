@@ -38,6 +38,17 @@ Compose starts a local PostgreSQL database with a named volume and loopback-only
 
 Production and CI images target Linux ARM64. The optional `compose.local.yaml` overlay builds native AMD64 images for x86-64 Windows/WSL; omit that overlay to verify ARM64 images. Java runs as 10001:10001 and Nginx as 101:101, with read-only filesystems and writable `/tmp`. Local frontend: http://localhost:8088. The API is internal except for a loopback-only port in `compose.ci.yaml`.
 
+## Invitation groups and RSVPs
+
+The `wedding` schema includes invitation groups, individual invitees, one RSVP
+per group with shared dietary notes and song requests, and individual attendance
+decisions. See [the schema and transaction examples](docs/invitations-and-rsvps.md).
+Flyway installs the tables when an API image containing the migration is deployed.
+Use `python3 scripts/load-invitees.py /path/to/guest-list.csv --dry-run` to validate
+the guest spreadsheet; `--output-sql .local/guest-list-load.sql` prepares a
+transactional import for Bastion. [CSV loading instructions](docs/invitations-and-rsvps.md#load-the-invitation-csv)
+cover optional members 5/6 and safe repeat imports.
+
 ## GitHub CI/CD
 
 The workflow verifies Java, builds React, runs restricted ARM64 containers, checks desktop/mobile layout and `/api` routing, and exports the tested images. Its separate `production` job publishes those same images without rebuilding, tagging with the full commit SHA and recording immutable OCIR digests in a release artifact. A following deployment job promotes those digests to the existing wedding workloads and verifies HTTPS.
