@@ -111,6 +111,17 @@ class ApplicationHttpTest {
     }
 
     @Test
+    void guestUiFeaturesDefaultOffAndAreNotCached() throws Exception {
+        var response = get("/api/features");
+        assertEquals(200, response.statusCode());
+        assertEquals("no-store", response.headers().firstValue("Cache-Control").orElseThrow());
+        JsonNode features = json.readTree(response.body());
+        assertFalse(features.get("rsvpUiEnabled").asBoolean());
+        assertFalse(features.get("registryUiEnabled").asBoolean());
+        assertEquals(404, get("/api/registry/gifts").statusCode());
+    }
+
+    @Test
     void probesAreUnauthenticatedAndReadinessTracksLifecycle() throws Exception {
         assertEquals(200, get("/health/live").statusCode());
         assertEquals(200, get("/health/ready").statusCode());

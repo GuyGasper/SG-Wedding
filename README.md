@@ -55,6 +55,12 @@ search. The guest-facing tab is controlled by `RSVP_UI_ENABLED` and defaults off
 See [RSVP setup and launch instructions](docs/rsvp-operations.md) for invitation
 codes, backend Spotify credentials, the local preview, and enabling the tab later.
 
+The MyRegistry page displays gifts through a read-only MCP API integration, with
+purchase status and links through MyRegistry. It has a separate
+`REGISTRY_UI_ENABLED` flag, also off by default. See
+[registry setup, update timing, and local preview](docs/registry.md). Enable it
+locally while leaving the live Registry page hidden until the gift list is ready.
+
 ## GitHub CI/CD
 
 The workflow verifies Java, builds React, runs restricted ARM64 containers, checks desktop/mobile layout and `/api` routing, and exports the tested images. Its separate `production` job publishes those same images without rebuilding, tagging with the full commit SHA and recording immutable OCIR digests in a release artifact. A following deployment job promotes those digests to the existing wedding workloads and verifies HTTPS.

@@ -66,6 +66,7 @@ class RsvpHttpTest {
         properties.add("spring.datasource.url", database::getJdbcUrl);
         properties.add("spring.datasource.username", () -> "sg_wedding");
         properties.add("spring.datasource.password", () -> "local-wedding-only");
+        properties.add("app.features.registry-ui-enabled", () -> "true");
         properties.add("app.spotify.client-id", () -> "test-client");
         properties.add("app.spotify.client-secret", () -> "test-secret");
         properties.add("app.spotify.accounts-url", () -> "http://127.0.0.1:" + spotify.getAddress().getPort());
@@ -101,8 +102,9 @@ class RsvpHttpTest {
         assertFalse(response.body().contains(CODE));
         return json.readTree(response.body());
     }
-    @Test void featuresAreOffByDefaultButTheApiIsAvailable() throws Exception {
+    @Test void registryCanBeEnabledIndependentlyOfRsvpAndItsApi() throws Exception {
         assertFalse(json.readTree(request("GET", "/api/features", null, null).body()).get("rsvpUiEnabled").asBoolean());
+        assertTrue(json.readTree(request("GET", "/api/features", null, null).body()).get("registryUiEnabled").asBoolean());
         JsonNode party = lookup();
         assertEquals("Gasper Family", party.get("label").asText());
         assertEquals(2, party.get("members").size());

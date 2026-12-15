@@ -71,16 +71,19 @@ export const faqItems: FaqItem[] = [
   }
 ];
 
-export function Faq() {
+export function Faq({ registryEnabled = false }: { registryEnabled?: boolean }) {
+  const items = faqItems.map(item => registryEnabled && item.question === 'Will there be a wedding registry?'
+    ? { ...item, answer: 'You can find our gift list on our Registry page.', link: { text: 'View our registry', href: '/registry' } }
+    : item);
   return (
     <main id="content" className="faq-page" aria-label="FAQ">
       <div className="faq-list">
-        {faqItems.map(({ question, answer, link }, index) => (
+        {items.map(({ question, answer, link }, index) => (
           <section className="faq-item" key={question} aria-labelledby={'faq-question-' + index}>
             <h2 id={'faq-question-' + index}>{question}</h2>
             <p>
               {answer}
-              {link && <> <a href={link.href} target={link.href.startsWith('mailto:') ? undefined : '_blank'} rel="noopener noreferrer">{link.text}</a></>}
+              {link && <> <a href={link.href} target={link.href.startsWith('mailto:') || link.href.startsWith('/') ? undefined : '_blank'} rel="noopener noreferrer">{link.text}</a></>}
             </p>
           </section>
         ))}

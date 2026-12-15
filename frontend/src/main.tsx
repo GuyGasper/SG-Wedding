@@ -5,6 +5,7 @@ import { Travel } from './Travel';
 import { Details } from './Details';
 import { Faq } from './Faq';
 import { Rsvp } from './Rsvp';
+import { Registry } from './Registry';
 import './styles.css';
 const pomponPetalRings = [
   { count: 10, offset: 0, path: 'M0 -13C-8 -19 -11 -29 -6 -34C-3 -38 3 -38 6 -34C11 -29 8 -19 0 -13Z' },
@@ -51,28 +52,41 @@ const navigation = [
 
 function App() {
   const [rsvpEnabled, setRsvpEnabled] = useState(false);
+  const [registryEnabled, setRegistryEnabled] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     fetch('/api/features', { signal: controller.signal, cache: 'no-store' })
       .then(response => response.ok ? response.json() : null)
       .then(features => {
         const enabled = features?.rsvpUiEnabled === true;
+        const registry = features?.registryUiEnabled === true;
         setRsvpEnabled(enabled);
-        if (!enabled && window.location.pathname.replace(/\/+$/, '') === '/rsvp') window.location.replace('/');
+        setRegistryEnabled(registry);
+        const path = window.location.pathname.replace(/\/+$/, '');
+        if ((!enabled && path === '/rsvp') || (!registry && path === '/registry')) window.location.replace('/');
       }).catch(() => {
-        if (!controller.signal.aborted && window.location.pathname.replace(/\/+$/, '') === '/rsvp') window.location.replace('/');
+        const path = window.location.pathname.replace(/\/+$/, '');
+        if (!controller.signal.aborted && (path === '/rsvp' || path === '/registry')) window.location.replace('/');
       });
     return () => controller.abort();
   }, []);
-  const pages = rsvpEnabled ? [...navigation.slice(0, 1), { href: '/rsvp', label: 'RSVP' }, ...navigation.slice(1)] : navigation;
+  const pages = [
+    navigation[0],
+    ...(rsvpEnabled ? [{ href: '/rsvp', label: 'RSVP' }] : []),
+    ...navigation.slice(1),
+    ...(registryEnabled ? [{ href: '/registry', label: 'Registry' }] : []),
+  ];
   const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
-  const currentPage = pages.find(({ href }) => href === pathname) ?? (pathname === '/rsvp' ? { href: '/rsvp', label: 'RSVP' } : navigation[0]);
+  const currentPage = pages.find(({ href }) => href === pathname)
+    ?? (pathname === '/rsvp' ? { href: '/rsvp', label: 'RSVP' }
+      : pathname === '/registry' ? { href: '/registry', label: 'Registry' } : navigation[0]);
   const isHome = currentPage.href === '/';
   const isWeddingParty = currentPage.href === '/wedding-party';
   const isTravel = currentPage.href === '/travel-and-accommodation';
   const isDetails = currentPage.href === '/details';
   const isFaq = currentPage.href === '/faq';
   const isRsvp = currentPage.href === '/rsvp';
+  const isRegistry = currentPage.href === '/registry';
   const navMarkerRef = useRef<HTMLDivElement>(null);
   const [navStuck, setNavStuck] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -181,9 +195,10 @@ function App() {
       {isWeddingParty && <WeddingParty />}
       {isTravel && <Travel />}
       {isDetails && <Details />}
-      {isFaq && <Faq />}
+      {isFaq && <Faq registryEnabled={registryEnabled} />}
       {isRsvp && rsvpEnabled && <Rsvp />}
-      {!isHome && !isWeddingParty && !isTravel && !isDetails && !isFaq && !isRsvp && (
+      {isRegistry && registryEnabled && <Registry />}
+      {!isHome && !isWeddingParty && !isTravel && !isDetails && !isFaq && !isRsvp && !isRegistry && (
         <main id="content" className="empty-page" aria-label={currentPage.label} />
       )}
       {isHome && (

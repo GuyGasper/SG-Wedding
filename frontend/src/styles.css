@@ -6,6 +6,67 @@
   font-display: swap;
 }
 
+.registry-page { max-width: 1060px; min-height: 60vh; margin-inline: auto; padding: 48px 36px 72px; text-align: center; }
+.registry-script, .registry-thanks { font: 400 31px/1.35 var(--script); }
+.registry-page h1 { margin: 8px 0 0; font: 500 44px/1.2 var(--serif); text-transform: uppercase; letter-spacing: 2px; }
+.registry-divider { width: 72px; height: 2px; margin: 28px auto; background: currentColor; }
+.registry-intro { max-width: 560px; margin-inline: auto; font-size: 16px; line-height: 1.8; letter-spacing: .7px; text-wrap: pretty; }
+.registry-provider { margin: 36px auto 0; padding: 28px; border-radius: 3px; background: #fff; color: #293127; text-align: left; font: 400 14px/1.5 var(--sans); }
+.registry-provider-header { margin-bottom: 16px; }
+.registry-provider-brand { flex-shrink: 0; font: 500 15px/1.4 var(--sans); text-decoration: none; }
+.registry-tools { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-bottom: 20px; border-bottom: 1px solid #e2e5de; }
+.registry-search { display: flex; align-items: center; gap: 8px; width: 240px; max-width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid #bac2b4; border-radius: 3px; }
+.registry-search svg { width: 20px; height: 20px; flex-shrink: 0; color: #606b59; }
+.registry-search input { min-width: 0; width: 100%; padding: 0; border: 0; background: #fff; color: #293127; font: 400 16px/1.5 var(--sans); }
+.registry-filter { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 12px; cursor: pointer; }
+.registry-filter input { width: 18px; height: 18px; margin: 0; accent-color: #526744; }
+.registry-provider :is(a, button, input):focus-visible { outline: 2px solid #526744; outline-offset: 4px; }
+.registry-products { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 30px 20px; margin-top: 24px; }
+.registry-products:empty { display: none; }
+.registry-product { display: flex; flex-direction: column; min-width: 0; }
+.registry-product-art { display: grid; place-items: center; aspect-ratio: 1; width: 100%; margin-bottom: 14px; overflow: hidden; background: #f5f3ed; color: #788368; }
+.registry-product-art img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.registry-product-art svg { width: 48px; height: 48px; }
+.registry-product-store { min-height: 18px; margin-bottom: 5px; color: #616b5d; font-size: 11px; overflow-wrap: anywhere; }
+.registry-favorite { color: #526744; font-size: 16px; }
+.registry-product h3 { margin: 0 0 6px; font: 500 16px/1.4 var(--sans); text-transform: none; letter-spacing: 0; overflow-wrap: anywhere; }
+.registry-product-price { margin: 0 0 12px; color: #505c49; font-size: 13px; }
+.registry-product-progress { display: flex; align-items: flex-start; flex-direction: column; gap: 5px; margin: auto 0 14px; padding-top: 2px; }
+.registry-gift-status { display: inline-block; padding: 3px 8px; border-radius: 999px; background: #eef2e9; color: #435636; font-size: 10px; line-height: 1.5; }
+.registry-gift-status--purchased, .registry-gift-status--unavailable, .registry-gift-status--unknown { background: #f0f0ed; color: #5c6257; }
+.registry-quantity { color: #616b5d; font-size: 11px; }
+.registry-gift-button { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 0; padding: 10px 8px; border: 1px solid #526744; border-radius: 3px; background: #526744; color: #fff; font: 400 12px/1.5 var(--sans); text-align: center; text-decoration: none; cursor: pointer; }
+.registry-gift-button:hover { background: #405333; }
+.registry-gift-button:disabled { border-color: #e1e5dc; background: #edf0e8; color: #616b58; cursor: default; }
+.registry-feedback { text-align: center; font-size: 14px; }
+.registry-feedback:empty { display: none; }
+.registry-empty { margin: 40px auto; max-width: 380px; line-height: 1.8; }
+.registry-notice { padding: 16px; border: 1px solid #d4dcca; border-radius: 3px; background: #f4f6ef; color: #435438; line-height: 1.7; }
+.registry-feedback a, .registry-linked a { text-underline-offset: 3px; }
+.registry-linked { margin-top: 28px; font-size: 13px; text-align: center; }
+.registry-provider-footer { margin-top: 28px; padding-top: 18px; border-top: 1px solid #e2e5de; color: #616b5d; font-size: 11px; text-align: center; }
+.registry-provider-footer p { margin: 6px 0 0; line-height: 1.7; }
+.registry-freshness { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 8px; }
+.registry-freshness button { min-height: 36px; border: 0; padding: 6px 8px; background: transparent; color: #435636; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.registry-freshness button:disabled { color: #777f71; cursor: default; }
+.registry-link-note { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.registry-thanks { margin-top: 36px; }
+@media (min-width: 768px) and (max-width: 1023px) {
+  .registry-products { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  .registry-page { padding: 28px 20px 44px; }
+  .registry-script, .registry-thanks { font-size: 28px; }
+  .registry-page h1 { font-size: 36px; }
+  .registry-intro { font-size: 15px; letter-spacing: .5px; }
+  .registry-provider { margin-top: 30px; padding: 20px 16px; }
+  .registry-provider-brand { font-size: 13px; }
+  .registry-tools { flex-direction: column; align-items: stretch; gap: 4px; padding-bottom: 12px; }
+  .registry-search { width: 100%; }
+  .registry-products { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 12px; }
+  .registry-product h3 { font-size: 14px; }
+}
+
 .rsvp-page { max-width: 700px; min-height: 55vh; margin: auto; padding: 48px 24px 72px; text-align: center; }
 .rsvp-script { font: 30px/1.4 var(--script); }
 .rsvp-page h1 { margin: 8px 0 24px; font: 500 44px/1.2 var(--serif); letter-spacing: 2px; }
