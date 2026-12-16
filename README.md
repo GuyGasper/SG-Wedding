@@ -115,6 +115,13 @@ The OCI identity needs cluster access, Kubernetes RBAC for the wedding deploymen
 
 Neither CI/CD nor publishing changes DNS or applies Terraform. The live apex and `www` records now point to `129.158.40.64`; the retained placeholder remains available for rollback.
 
+Every release and image rollback explicitly sets `nodeSelector.workload=sg-wedding`
+on both app deployments. Releases reconcile placement even when image digests are
+unchanged and verify the selector after each rollout before reporting success.
+Personal OS enforces `workload=personal-os` in its own release script. Keep these
+values aligned with the infrastructure manifests and worker labels so one app
+cannot consume the other's rollout capacity.
+
 ## PostgreSQL
 
 The API uses the private shared PostgreSQL VM's `sg_wedding` database as the ordinary `sg_wedding` login. Install `database-credentials` in the `sg-wedding` namespace using `OCI-Infrastructure/scripts/install-postgres-secrets.py` before deploying this version. Production database passwords must stay out of GitHub variables and this repository.
