@@ -24,6 +24,25 @@ Vite forwards relative `/api` requests to the API on port 8080. The verification
 
 ## Containers and checks
 
+Install the Personal OS style pre-push check once per checkout (on Windows, use Ubuntu WSL with Docker Desktop integration):
+
+```sh
+bash scripts/install-git-hooks.sh
+```
+
+The hook verifies the exact commits being pushed, even with uncommitted edits.
+It runs Java/PostgreSQL tests, release-tool tests, container builds (including the
+React type check and build), container smoke checks, and desktop/mobile Playwright
+tests. A failure blocks the push and retains a temporary directory with logs and
+test reports. Each run uses its own Compose project, database, and dynamically
+assigned ports, leaving your running local app and guest feature flags untouched.
+Requires Bash, Git, Python 3, Docker with its local socket, and a current Docker
+Compose release; Java, Maven, Node, and browser dependencies run in containers.
+The first run may take longer while downloading images and dependencies.
+Run the same checks against your current files with `bash scripts/verify-local.sh`.
+Local checks build for the Docker server's native architecture; CI still verifies
+ARM64 images before publishing. Reinstall the hook after cloning a new checkout.
+
 ```sh
 # On x86-64 Windows/WSL, build native local images without ARM emulation.
 export COMPOSE_FILE=compose.yaml:compose.ci.yaml:compose.local.yaml

@@ -1,0 +1,15 @@
+# Isolated pre-push checks; never include compose.local.yaml or local credentials.
+services:
+  database:
+    ports: !reset []
+  api:
+    image: ${COMPOSE_PROJECT_NAME:?Set an isolated verification project}-api
+    platform: ${VERIFY_PLATFORM:?Set the Docker server platform}
+    ports: !override ["127.0.0.1::8080"]
+    environment:
+      RSVP_UI_ENABLED: "false"
+      REGISTRY_UI_ENABLED: "false"
+  frontend:
+    image: ${COMPOSE_PROJECT_NAME:?Set an isolated verification project}-frontend
+    platform: ${VERIFY_PLATFORM:?Set the Docker server platform}
+    ports: !override ["127.0.0.1::8080"]

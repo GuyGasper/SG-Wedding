@@ -3,13 +3,12 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 docker compose up --no-build -d
-python3 - <<'PY'
-import json, re, time
+python3 - "$(docker compose port frontend 8080)" "$(docker compose port api 8080)" <<'PY'
+import json, re, sys, time
 import urllib.error
 import urllib.request
 
-frontend = "http://127.0.0.1:8088"
-api = "http://127.0.0.1:8089"
+frontend, api = ["http://" + address for address in sys.argv[1:]]
 
 def get(url):
     with urllib.request.urlopen(url, timeout=5) as response:

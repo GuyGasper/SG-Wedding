@@ -1,0 +1,4 @@
+FROM maven:3.9-eclipse-temurin-21
+# InvitationSchemaTest exercises the real Python guest importer as well as Java.
+RUN apt-get update && apt-get install -y --no-install-recommends python3 \
+    && rm -rf /var/lib/apt/lists/*
