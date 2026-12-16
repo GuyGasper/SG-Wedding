@@ -55,11 +55,16 @@ search. The guest-facing tab is controlled by `RSVP_UI_ENABLED` and defaults off
 See [RSVP setup and launch instructions](docs/rsvp-operations.md) for invitation
 codes, backend Spotify credentials, the local preview, and enabling the tab later.
 
-The MyRegistry page displays gifts through a read-only MCP API integration, with
-purchase status and links through MyRegistry. It has a separate
-`REGISTRY_UI_ENABLED` flag, also off by default. See
-[registry setup, update timing, and local preview](docs/registry.md). Enable it
-locally while leaving the live Registry page hidden until the gift list is ready.
+The Registry page links to our hosted gift list on The Knot. Its separate
+`REGISTRY_UI_ENABLED` flag defaults off, and `THE_KNOT_REGISTRY_URL` configures the
+public guest link at runtime. See [registry setup and local preview](docs/registry.md).
+Keep the live page hidden until the gift list is ready.
+
+Before invitations launch, GitHub deployments explicitly set both
+`RSVP_UI_ENABLED=false` and `REGISTRY_UI_ENABLED=false` on the API, overriding
+any old Kubernetes values. HTTPS verification checks both flags on both domains.
+Local Compose opt-ins are not published. Update this release policy deliberately
+when launching the guest features; subsequent releases currently reset them off.
 
 ## GitHub CI/CD
 

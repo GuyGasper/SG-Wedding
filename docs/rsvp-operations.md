@@ -75,6 +75,11 @@ against the Compose API use `API_PROXY_TARGET=http://127.0.0.1:8089 npm run dev`
 When invitations go out, enable the API runtime flag with the explicitly selected
 production context (no frontend image rebuild):
 
+First update the pre-invitation release policy in `scripts/deploy-release.py`
+and its `--expect-guest-ui-disabled` HTTPS smoke check. Until that policy changes,
+every GitHub deployment explicitly sets both RSVP and Registry off, even if a
+previous Kubernetes override enabled them. Local Compose settings are separate.
+
 ```sh
 kubectl --context "$KUBE_CONTEXT" -n sg-wedding set env deployment/sg-wedding-api RSVP_UI_ENABLED=true
 kubectl --context "$KUBE_CONTEXT" -n sg-wedding rollout status deployment/sg-wedding-api

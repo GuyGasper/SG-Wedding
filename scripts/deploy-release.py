@@ -17,6 +17,9 @@ import urllib.parse
 COMPONENTS = {"api": ("sg-wedding-api", "api"), "frontend": ("sg-wedding-frontend", "frontend")}
 SHA = re.compile(r"(?:[a-f0-9]{40}|[a-f0-9]{64})")
 NAMESPACE = "sg-wedding"
+# Pre-invitation release policy. Local Compose preview flags never affect OKE.
+# Change this policy and its HTTPS check deliberately when guest features launch.
+GUEST_UI_ENV = {"RSVP_UI_ENABLED": "false", "REGISTRY_UI_ENABLED": "false"}
 
 
 def release_images(path, source_sha, registry, namespace):
@@ -120,6 +123,12 @@ class Deployment:
         container_patch = {"name": container, "image": desired}
         pod_patch = {"containers": [container_patch]}
         if (name, container) == COMPONENTS["api"]:
+            # Strategic merge preserves unrelated env entries; clear valueFrom
+            # so a previous Secret/ConfigMap override cannot keep a flag enabled.
+            container_patch["env"] = [
+                {"name": key, "value": value, "valueFrom": None}
+                for key, value in GUEST_UI_ENV.items()
+            ]
             pod_patch["volumes"] = self.database_patch(deployment, container_patch)
         patch = {
             "metadata": {"resourceVersion": deployment["metadata"]["resourceVersion"]},
@@ -224,6 +233,7 @@ def main():
             subprocess.run([
                 "bash", str(Path(__file__).with_name("smoke-test.sh")), ip,
                 "--users", "1", "--duration", "1",
+                "--expect-guest-ui-disabled",
                 "--output", str(args.snapshot.parent / "https-verification.json"),
             ], check=True, timeout=180)
         promote(Deployment(args.context), images, smoke, args.snapshot, args.dry_run)

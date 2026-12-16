@@ -186,6 +186,10 @@ class DeployReleaseTest(unittest.TestCase):
         self.assertEqual(len(pod["containers"]), 1)
         api = pod["containers"][0]
         self.assertEqual((api["name"], api["image"]), ("api", IMAGES["api"]))
+        self.assertEqual(api["env"], [
+            {"name": "RSVP_UI_ENABLED", "value": "false", "valueFrom": None},
+            {"name": "REGISTRY_UI_ENABLED", "value": "false", "valueFrom": None},
+        ])
         self.assertEqual(api["envFrom"], [{"secretRef": {"name": "database-credentials", "optional": False}},
                                         {"secretRef": {"name": "rsvp-spotify-credentials", "optional": True}}])
         self.assertEqual(api["volumeMounts"], [{"name": "database-ca", "mountPath": "/etc/database", "readOnly": True}])
@@ -224,6 +228,35 @@ class DeployReleaseTest(unittest.TestCase):
         payload = json.loads(kubectl.call_args.kwargs["input_text"])
         self.assertEqual(payload["spec"]["template"]["spec"], {
             "containers": [{"name": "frontend", "image": IMAGES["frontend"]}]})
+
+    def test_api_patch_disables_existing_literal_and_secret_feature_overrides(self):
+        client = deploy.Deployment("selected-context")
+        document = self.client.get("sg-wedding-api")
+        document["spec"]["template"]["spec"]["containers"][0]["env"] = [
+            {"name": "RSVP_UI_ENABLED", "value": "true"},
+            {"name": "REGISTRY_UI_ENABLED", "valueFrom": {
+                "secretKeyRef": {"name": "preview-settings", "key": "registry"}}},
+            {"name": "JAVA_TOOL_OPTIONS", "value": "-Xmx512m"},
+        ]
+        for dry_run in (True, False):
+            with self.subTest(dry_run=dry_run), patch.object(client, "get", return_value=document), patch.object(client, "kubectl") as kubectl:
+                client.patch("sg-wedding-api", "api", "api:old", IMAGES["api"], dry_run=dry_run)
+                payload = json.loads(kubectl.call_args.kwargs["input_text"])
+                flags = payload["spec"]["template"]["spec"]["containers"][0]["env"]
+                self.assertEqual({item["name"]: item["value"] for item in flags}, {
+                    "RSVP_UI_ENABLED": "false", "REGISTRY_UI_ENABLED": "false"})
+                self.assertTrue(all(item["valueFrom"] is None for item in flags))
+                self.assertNotIn("JAVA_TOOL_OPTIONS", {item["name"] for item in flags})
+
+    def test_image_rollback_also_keeps_guest_features_disabled(self):
+        client = deploy.Deployment("selected-context")
+        document = self.client.get("sg-wedding-api")
+        document["spec"]["template"]["spec"]["containers"][0]["image"] = IMAGES["api"]
+        with patch.object(client, "get", return_value=document), patch.object(client, "kubectl") as kubectl:
+            client.patch("sg-wedding-api", "api", IMAGES["api"], "api:old")
+        flags = json.loads(kubectl.call_args.kwargs["input_text"])["spec"]["template"]["spec"]["containers"][0]["env"]
+        self.assertEqual({item["name"]: item["value"] for item in flags}, {
+            "RSVP_UI_ENABLED": "false", "REGISTRY_UI_ENABLED": "false"})
 
     def test_secret_preflight_requires_verified_tls_and_all_keys_without_disclosing_values(self):
         client = deploy.Deployment("selected-context")

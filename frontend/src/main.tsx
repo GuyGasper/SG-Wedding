@@ -53,6 +53,7 @@ const navigation = [
 function App() {
   const [rsvpEnabled, setRsvpEnabled] = useState(false);
   const [registryEnabled, setRegistryEnabled] = useState(false);
+  const [registryUrl, setRegistryUrl] = useState<string | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     fetch('/api/features', { signal: controller.signal, cache: 'no-store' })
@@ -62,6 +63,7 @@ function App() {
         const registry = features?.registryUiEnabled === true;
         setRsvpEnabled(enabled);
         setRegistryEnabled(registry);
+        setRegistryUrl(typeof features?.registryUrl === 'string' ? features.registryUrl : null);
         const path = window.location.pathname.replace(/\/+$/, '');
         if ((!enabled && path === '/rsvp') || (!registry && path === '/registry')) window.location.replace('/');
       }).catch(() => {
@@ -71,10 +73,10 @@ function App() {
     return () => controller.abort();
   }, []);
   const pages = [
-    navigation[0],
+    ...navigation.slice(0, 2),
     ...(rsvpEnabled ? [{ href: '/rsvp', label: 'RSVP' }] : []),
-    ...navigation.slice(1),
     ...(registryEnabled ? [{ href: '/registry', label: 'Registry' }] : []),
+    ...navigation.slice(2),
   ];
   const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
   const currentPage = pages.find(({ href }) => href === pathname)
@@ -197,7 +199,7 @@ function App() {
       {isDetails && <Details />}
       {isFaq && <Faq registryEnabled={registryEnabled} />}
       {isRsvp && rsvpEnabled && <Rsvp />}
-      {isRegistry && registryEnabled && <Registry />}
+      {isRegistry && registryEnabled && <Registry registryUrl={registryUrl} />}
       {!isHome && !isWeddingParty && !isTravel && !isDetails && !isFaq && !isRsvp && !isRegistry && (
         <main id="content" className="empty-page" aria-label={currentPage.label} />
       )}

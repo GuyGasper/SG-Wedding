@@ -34,11 +34,19 @@ def fetch(connection, path, expected=200):
 def percentile(values, fraction):
     return sorted(values)[min(len(values)-1, int((len(values)-1)*fraction))]
 
+def verify_guest_ui_disabled(connection):
+    body, _, _, _ = fetch(connection, '/api/features')
+    features = json.loads(body)
+    for flag in ['rsvpUiEnabled', 'registryUiEnabled']:
+        assert features.get(flag) is False, f'{flag} must be explicitly false before invitations launch'
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('address', type=ipaddress.ip_address)
     parser.add_argument('--users', nargs='+', type=int, default=[10, 20])
     parser.add_argument('--duration', type=int, default=30)
+    parser.add_argument('--expect-guest-ui-disabled', action='store_true',
+                        help='Require both runtime guest UI flags to be false on both domains')
     parser.add_argument('--output', type=Path, default=Path('.local/https-verification.json'))
     args = parser.parse_args()
     if any(n < 1 or n > 20 for n in args.users) or not 1 <= args.duration <= 300:
@@ -52,6 +60,8 @@ def main():
             assert html == route, 'SPA fallback differs from homepage'
             body, _, _, _ = fetch(connection, '/api/status')
             assert json.loads(body)['service'] == 'SG Wedding API' and json.loads(body)['status'] == 'UP'
+            if args.expect_guest_ui_disabled:
+                verify_guest_ui_disabled(connection)
             fetch(connection, '/api/missing', 404)
             fetch(connection, '/healthz')
             scripts = re.findall(rb'src="(/assets/[^" ]+\.js)"', html)
@@ -62,7 +72,8 @@ def main():
                 asset, headers, _, _ = fetch(connection, path)
                 assert asset and 'text/html' not in headers.get('Content-Type', '')
             fetch(connection, '/assets/missing.js', 404)
-        result['domains'].append({'host':host,'https':'passed','api':'passed','spa':'passed','assets':'passed'})
+        result['domains'].append({'host':host,'https':'passed','api':'passed','spa':'passed','assets':'passed',
+                                 **({'guest_ui': 'disabled'} if args.expect_guest_ui_disabled else {})})
         print('HTTPS, certificate, API routing, SPA fallback, and assets passed:', host, flush=True)
     for users in args.users:
         deadline = time.monotonic() + args.duration
